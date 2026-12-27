@@ -190,6 +190,7 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
           <input id="q" placeholder="Search songs or artists…" autocomplete="off">
           <button id="goBtn">Go</button>
         </div>
+        <div class="muted" style="margin:8px 4px 0">For background audio, import an audio file you own. YouTube playback stays in its embedded player.</div>
       </div>
 
       <div class="card" id="resultsPanel" hidden>
@@ -899,7 +900,7 @@ async function saveOfflineFromItem(item) {
     settingMessage("Saved for offline listening.");
     return;
   }
-  settingMessage("Offline downloads from streaming results are currently supported in the Android app. On this device, import an audio file to save it offline.");
+  settingMessage("Import an audio file you own to save it offline and play it in the background.");
 }
 async function removeOfflineTrack(i) {
   if (!Number.isInteger(i) || i < 0 || i >= offlineTracks.length) return;
