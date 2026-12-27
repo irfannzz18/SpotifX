@@ -1015,6 +1015,13 @@ const PAGES = {
       <div><strong>Genre Filter</strong><small>${LS.get("snuffy.contentMode","songs")==="all"?"All Genre (songs &amp; films)":"Only Songs (no shorts or films)"}</small></div>
       <button class="small ${LS.get("snuffy.contentMode","songs")==="songs"?"on":""}" data-act="toggleGenreMode">${LS.get("snuffy.contentMode","songs")==="all"?"All Genre":"Only Songs"}</button>
     </div>
+    <h3>External tools</h3>
+    <p class="muted">Open Termux to manage command-line audio tools on this device. SpotifX does not install packages or run terminal commands automatically.</p>
+    <div class="row" style="justify-content:flex-start">
+      <button class="small primary" data-act="openTermux">▣ Open Termux</button>
+    </div>
+    <div class="note" id="termuxNote"></div>
+    <p class="muted">In Termux, install available packages with: <code>pkg update && pkg install yt-dlp mpv ffmpeg</code></p>
     <h3>TuneMyMusic</h3>
     <p class="muted">Optional API key. Leave blank if you don't have one yet.</p>
     <div class="field"><div class="well"><input id="tmmKeyInput" value="${esc(LS.get("snuffy.tmmKey",""))}" placeholder="TUNEMYMUSIC_API_KEY" autocomplete="off"></div></div>
@@ -1260,6 +1267,14 @@ document.addEventListener("click", e => {
       const el = $("tmmKeyInput");
       LS.set("snuffy.tmmKey", el ? el.value.trim() : "");
       settingMessage("API key saved.");
+      break;
+    }
+    case "openTermux": {
+      const note = $("termuxNote");
+      const result = window.AndroidBridge && typeof AndroidBridge.openTermux === "function"
+        ? AndroidBridge.openTermux()
+        : "Termux can only be opened in the Android app.";
+      if (note) note.textContent = result;
       break;
     }
     case "importTuneMyMusic": {
