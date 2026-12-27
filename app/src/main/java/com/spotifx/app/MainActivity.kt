@@ -170,10 +170,7 @@ class MainActivity : Activity() {
             ?: error("Track not found")
 
         val downloadUrl = item.optString("audiodownload")
-        require(item.optBoolean("audiodownload_allowed") &&
-            downloadUrl.startsWith("https://api.jamendo.com/") ||
-            item.optBoolean("audiodownload_allowed") &&
-            downloadUrl.startsWith("https://storage.jamendo.com/")) {
+        require(item.optBoolean("audiodownload_allowed") && downloadUrl.startsWith("https://")) {
             "The artist has not enabled downloads for this track."
         }
 
