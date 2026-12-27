@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.graphics.Color
+import android.view.View
 import android.os.Environment
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -27,6 +29,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.BLACK
+        window.navigationBarColor = Color.BLACK
+        window.decorView.systemUiVisibility = 0
         PlaybackService.start(this)
 
         assetLoader = WebViewAssetLoader.Builder()
@@ -34,6 +39,7 @@ class MainActivity : Activity() {
             .build()
 
         web = WebView(this)
+        web.setBackgroundColor(Color.BLACK)
         setContentView(web)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
