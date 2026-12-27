@@ -10,7 +10,7 @@
         android:allowBackup="true"
         android:label="SpotifX"
         android:icon="@drawable/spotifx_icon"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:theme="@style/SpotifXTheme"
         android:usesCleartextTraffic="false">
 
         <activity
