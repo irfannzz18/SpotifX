@@ -273,6 +273,7 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
   const realFetch = window.fetch.bind(window);
   let queue = [], index = 0, state = "stopped", paused = false, error = "";
   let shuffle = false, repeat = false, yt = null, ytReady = false, mode = null;
+  let intentionalPause = false, resumeAfterInterruption = false, wasPlayingBeforeHide = false;
   const audio = new Audio();  // for files imported from the device
   const box = document.createElement("div");
   box.style.cssText = "display:none;height:220px;margin:26px 0;border-radius:16px;overflow:hidden";
@@ -348,7 +349,8 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
     if (!queue[i]) return;
     index = i; paused = false; error = ""; state = "loading";
     const t = queue[i];
-    audio.pause();
+    intentionalPause = true; audio.pause(); intentionalPause = false;
+    resumeAfterInterruption = false; wasPlayingBeforeHide = false;
     if (ytReady) yt.stopVideo();
     // songs saved by older builds have small photos: upgrade them
     if (t.id && !t.uri) hd(t.id).then(url => { t.thumb = url; });
@@ -370,8 +372,12 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
   }
   function ended() { repeat ? play(index) : next(1); }
 
-  audio.onplaying = () => { state = "playing"; paused = false; };
-  audio.onpause = () => { if (mode === "file") paused = true; };
+  audio.onplaying = () => { state = "playing"; paused = false; intentionalPause = false; resumeAfterInterruption = false; wasPlayingBeforeHide = false; };
+  audio.onpause = () => {
+    if (mode !== "file") return;
+    paused = true;
+    if (!intentionalPause && state === "playing") resumeAfterInterruption = true;
+  };
   audio.onended = ended;
 
   function resumeInterruptedPlayback() {
@@ -465,6 +471,7 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
       queue = JSON.parse(json);
       if (queue.length) return play(i);
       audio.pause(); if (ytReady) yt.stopVideo();
+      if (window.NativeBridge && typeof NativeBridge.setQueue === "function") NativeBridge.setQueue("[]", 0);
       mode = null; state = "stopped"; show(false);
     },
     control(action, value) {
@@ -483,6 +490,8 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
         if (mode === "file") audio.currentTime = Number(value);
       } else if (action === "toggle") {
         const start = paused || state !== "playing";
+        if (start) { intentionalPause = false; resumeAfterInterruption = false; }
+        else { intentionalPause = true; resumeAfterInterruption = false; }
         if (mode === "yt" && ytReady) start ? yt.playVideo() : yt.pauseVideo();
         if (mode === "file") start ? audio.play() : audio.pause();
       }
