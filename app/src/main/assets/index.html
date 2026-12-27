@@ -309,12 +309,12 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
     if (name === page) return;
     window.__spotifxPageMode = name;
     saved[page] = {q: q.value, list: lastResults};
-    if (keepList) saved[name] = saved[page];
+    saved[name] = saved[page];
     page = name;
     seg.querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.pageMode === name));
     home.classList.toggle("video-page", name === "video");
     // Show video box only on Video tab; keep disc & background audio alive on Song tab
-    show(name === "video" && mode === "yt");
+    show(mode === "yt");
     q.value = saved[name].q;
     q.placeholder = name === "video" ? "Search videos…" : "Search songs or artists…";
     lastResults = saved[name].list;
@@ -324,7 +324,7 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
     const b = e.target.closest("[data-page-mode]");
     if (b) setPage(b.dataset.pageMode);
   });
-  css.textContent += `#view-home:not(.video-page) .yt-box{display:none!important}`;
+  // The same embedded YouTube player remains visible in either Song or Video mode.
   // leaving Home hides the player, so pause YouTube
   new MutationObserver(() => {
     const on = home.classList.contains("active");
@@ -344,6 +344,32 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
       im.src = base + "maxresdefault.jpg";
     });
   }
+  async function searchYouTube(query) {
+    let key = localStorage.getItem("yt.key") || "";
+    if (!key) {
+      key = (prompt("Paste your YouTube API key") || "").trim();
+      if (!key) return [];
+      localStorage.setItem("yt.key", key);
+    }
+    const params = new URLSearchParams({
+      part: "snippet", q: query, type: "video", videoEmbeddable: "true",
+      maxResults: "15", key
+    });
+    const response = await realFetch("https://www.googleapis.com/youtube/v3/search?" + params);
+    const data = await response.json();
+    if (data.error) {
+      if (/api key/i.test(data.error.message || "")) localStorage.removeItem("yt.key");
+      throw new Error(data.error.message || "YouTube search failed");
+    }
+    const decode = value => new DOMParser().parseFromString(value || "", "text/html").documentElement.textContent;
+    return Promise.all((data.items || []).filter(item => item.id && item.id.videoId).map(async item => ({
+      id: item.id.videoId,
+      title: decode(item.snippet && item.snippet.title),
+      artist: decode(item.snippet && item.snippet.channelTitle),
+      thumb: await hd(item.id.videoId)
+    })));
+  }
+  window.__spotifxYoutubeActive = () => mode === "yt";
   function play(i) {
     if (!queue[i]) return;
     index = i; paused = false; error = ""; state = "loading";
@@ -354,7 +380,7 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
     // songs saved by older builds have small photos: upgrade them
     if (t.id && !t.uri) hd(t.id).then(url => { t.thumb = url; });
     if (t.id && !t.uri) {
-      mode = "yt"; show(page === "video");
+      mode = "yt"; show(true);
       if (ytReady) yt.loadVideoById(t.id);
     } else if (t.uri) {
       mode = "file"; show(false); setPage("song", true);
@@ -501,30 +527,8 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
     },
     async search(q) {
       const done = window.__searchRes;
-      if (page === "song") {
-        try { done(await searchJamendo(q)); }
-        catch (e) { alert("Search failed. Check your internet."); done([]); }
-        return;
-      }
-      let key = localStorage.getItem("yt.key");
-      if (!key) {
-        key = (prompt("Paste your YouTube API key") || "").trim();
-        if (!key) return done([]);
-        localStorage.setItem("yt.key", key);
-      }
-      try {
-        const p = new URLSearchParams({part: "snippet", q, type: "video", ...(page === "song" ? {videoCategoryId: "10"} : {}),
-          videoEmbeddable: "true", maxResults: "15", key});
-        const data = await (await realFetch("https://www.googleapis.com/youtube/v3/search?" + p)).json();
-        if (data.error) {
-          if (/api key/i.test(data.error.message)) localStorage.removeItem("yt.key");
-          alert("YouTube error: " + data.error.message);
-          return done([]);
-        }
-        const text = s => new DOMParser().parseFromString(s, "text/html").documentElement.textContent;
-        done(await Promise.all(data.items.map(async i => ({id: i.id.videoId, title: text(i.snippet.title),
-          artist: text(i.snippet.channelTitle), thumb: await hd(i.id.videoId)}))));
-      } catch (e) { alert("Search failed. Check your internet."); done([]); }
+      try { done(await searchYouTube(q)); }
+      catch (e) { alert("YouTube search failed: " + (e.message || "Check your internet and API key.")); done([]); }
     },
     pickFile() { if (window.NativeBridge && typeof NativeBridge.pickFile === "function") NativeBridge.pickFile(); else document.getElementById("fileInput").click(); },
     deleteOffline(uri) { if (window.NativeBridge && typeof NativeBridge.deleteOffline === "function") NativeBridge.deleteOffline(String(uri || "")); },
@@ -532,6 +536,7 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
   };
   window.__SpotifXBrowserBridge = window.AndroidBridge;
   window.__SpotifXSearchJamendo = searchJamendo;
+  window.__SpotifXSearchYouTube = searchYouTube;
   window.__SpotifXHd = hd;
 })();
 </script>
@@ -617,7 +622,7 @@ async function restoreOfflineBlobUrls() {
   if (window.NativeBridge) {
     const browserBridge = window.__SpotifXBrowserBridge;
     const isVideoQueue = raw => { try { const items = JSON.parse(raw); return items.length > 0 && items.every(item => !item.uri); } catch (_) { return false; } };
-    const videoIsActive = () => window.__spotifxPageMode === "video" && browserBridge && browserBridge.status && (() => { try { const s = JSON.parse(browserBridge.status()); return !!(s.track && s.track.id && !s.track.uri); } catch (_) { return false; } })();
+    const videoIsActive = () => !!(browserBridge && window.__spotifxYoutubeActive && window.__spotifxYoutubeActive());
     window.AndroidBridge = {
       __native: true,
       downloadTrack: raw => NativeBridge.downloadTrack(raw),
@@ -629,24 +634,8 @@ async function restoreOfflineBlobUrls() {
       clearOffline: () => NativeBridge.clearOffline(),
       async search(query) {
         const done = window.__searchRes;
-        if (window.__spotifxPageMode !== "video") {
-          try { done(await window.__SpotifXSearchJamendo(query)); }
-          catch (_) { done([]); alert("Search failed. Check your internet."); }
-          return;
-        }
-        let key = localStorage.getItem("yt.key");
-        if (!key) {
-          key = (prompt("Paste your YouTube API key") || "").trim();
-          if (!key) return done([]);
-          localStorage.setItem("yt.key", key);
-        }
-        try {
-          const params = new URLSearchParams({part:"snippet", q:query, type:"video", videoEmbeddable:"true", maxResults:"15", key});
-          const data = await (await realFetch("https://www.googleapis.com/youtube/v3/search?" + params)).json();
-          if (data.error) { if (/api key/i.test(data.error.message)) localStorage.removeItem("yt.key"); alert("Video search error: " + data.error.message); return done([]); }
-          const decode = value => new DOMParser().parseFromString(value, "text/html").documentElement.textContent;
-          done(await Promise.all((data.items || []).map(async item => ({id:item.id.videoId, title:decode(item.snippet.title), artist:decode(item.snippet.channelTitle), thumb:await window.__SpotifXHd(item.id.videoId)}))));
-        } catch (_) { done([]); alert("Video search failed. Check your connection."); }
+        try { done(await window.__SpotifXSearchYouTube(query)); }
+        catch (e) { done([]); alert("YouTube search failed: " + (e.message || "Check your internet and API key.")); }
       }
     };
     // Continue into the shared /api fetch adapter; otherwise Android search
