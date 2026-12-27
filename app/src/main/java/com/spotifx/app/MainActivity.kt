@@ -86,7 +86,7 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun setQueue(json: String, index: Int) {
-            runOnUiThread { PlaybackService.instance?.setQueue(json, index) }
+            runOnUiThread { PlaybackService.submitQueue(this@MainActivity, json, index) }
         }
 
         @JavascriptInterface
@@ -135,11 +135,16 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun deleteOffline(id: String) {
+        fun deleteOffline(uriValue: String) {
+            val uri = runCatching { Uri.parse(uriValue) }.getOrNull() ?: return
+            if (uri.scheme != "file") return
+            val target = runCatching { File(uri.path ?: return).canonicalFile }.getOrNull() ?: return
+            val root = runCatching { offlineDir().canonicalFile }.getOrNull() ?: return
+            if (target.parentFile != root || !target.isFile) return
+            target.delete()
             val prefs = getSharedPreferences("offline", MODE_PRIVATE)
-            val name = prefs.getString(id, null)
-            if (name != null) File(offlineDir(), name).delete()
-            prefs.edit().remove(id).apply()
+            val key = prefs.all.entries.firstOrNull { it.value == target.name }?.key
+            if (key != null) prefs.edit().remove(key).apply()
         }
 
         @JavascriptInterface
@@ -173,12 +178,21 @@ class MainActivity : Activity() {
         require(item.optBoolean("audiodownload_allowed") && downloadUrl.startsWith("https://")) {
             "The artist has not enabled downloads for this track."
         }
+        val downloadHost = URL(downloadUrl).host.lowercase()
+        require(downloadHost == "jamendo.com" || downloadHost.endsWith(".jamendo.com")) {
+            "The download URL is not an approved Jamendo address."
+        }
 
         val audioConn = URL(downloadUrl).openConnection() as HttpURLConnection
         audioConn.connectTimeout = 15000
         audioConn.readTimeout = 30000
         require(audioConn.responseCode in 200..299) {
             "Audio download failed (${audioConn.responseCode})."
+        }
+        val finalHost = audioConn.url.host.lowercase()
+        require(finalHost == "jamendo.com" || finalHost.endsWith(".jamendo.com")) {
+            audioConn.disconnect()
+            "The download redirected outside Jamendo."
         }
 
         val extension = when (audioConn.contentType?.lowercase()?.substringBefore(';')) {
@@ -215,7 +229,7 @@ class MainActivity : Activity() {
     }
 
     private fun offlineDir(): File =
-        File(getExternalFilesDir(Environment.DIRECTORY_MUSIC), "SpotifX").apply {
+        File(getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: filesDir, "SpotifX").apply {
             mkdirs()
         }
 
