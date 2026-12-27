@@ -18,14 +18,11 @@ import androidx.webkit.WebViewAssetLoader
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
-    private val io = Executors.newSingleThreadExecutor()
     private val requestCodeAudio = 412
+    private val requestCodeLyrics = 413
     private lateinit var assetLoader: WebViewAssetLoader
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -121,6 +118,19 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun pickLyricsFile() {
+            runOnUiThread {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "text/*"
+                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/plain", "application/octet-stream"))
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivityForResult(intent, requestCodeLyrics)
+            }
+        }
+
+        @JavascriptInterface
         fun pickFile() {
             runOnUiThread {
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -133,25 +143,6 @@ class MainActivity : Activity() {
                     )
                 }
                 startActivityForResult(intent, requestCodeAudio)
-            }
-        }
-
-        @JavascriptInterface
-        fun downloadTrack(trackJson: String) {
-            io.execute {
-                val result = try {
-                    downloadJamendoTrack(JSONObject(trackJson))
-                } catch (e: Exception) {
-                    JSONObject()
-                        .put("ok", false)
-                        .put("error", e.message ?: "Download failed")
-                }
-                runOnUiThread {
-                    web.evaluateJavascript(
-                        "window.__offlineDownloadResult(${JSONObject.quote(result.toString())})",
-                        null
-                    )
-                }
             }
         }
 
@@ -175,80 +166,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun downloadJamendoTrack(track: JSONObject): JSONObject {
-        val id = track.optString("id").removePrefix("jam:")
-        require(id.matches(Regex("[0-9]+"))) {
-            "Only downloadable Jamendo tracks are supported."
-        }
-
-        val api = URL(
-            "https://api.jamendo.com/v3.0/tracks/?client_id=ed6c6022&format=json&id=$id"
-        )
-        val conn = api.openConnection() as HttpURLConnection
-        conn.connectTimeout = 15000
-        conn.readTimeout = 20000
-        val payload = conn.inputStream.bufferedReader().use { it.readText() }
-        conn.disconnect()
-
-        val item = JSONObject(payload)
-            .optJSONArray("results")
-            ?.optJSONObject(0)
-            ?: error("Track not found")
-
-        val downloadUrl = item.optString("audiodownload")
-        require(item.optBoolean("audiodownload_allowed") && downloadUrl.startsWith("https://")) {
-            "The artist has not enabled downloads for this track."
-        }
-        val downloadHost = URL(downloadUrl).host.lowercase()
-        require(downloadHost == "jamendo.com" || downloadHost.endsWith(".jamendo.com")) {
-            "The download URL is not an approved Jamendo address."
-        }
-
-        val audioConn = URL(downloadUrl).openConnection() as HttpURLConnection
-        audioConn.connectTimeout = 15000
-        audioConn.readTimeout = 30000
-        require(audioConn.responseCode in 200..299) {
-            "Audio download failed (${audioConn.responseCode})."
-        }
-        val finalHost = audioConn.url.host.lowercase()
-        require(finalHost == "jamendo.com" || finalHost.endsWith(".jamendo.com")) {
-            audioConn.disconnect()
-            "The download redirected outside Jamendo."
-        }
-
-        val extension = when (audioConn.contentType?.lowercase()?.substringBefore(';')) {
-            "audio/ogg" -> ".ogg"
-            "audio/mp4" -> ".m4a"
-            "audio/aac" -> ".aac"
-            "audio/wav" -> ".wav"
-            else -> ".mp3"
-        }
-        val safeName = item.optString("name", "track")
-            .replace(Regex("[^A-Za-z0-9._ -]"), "_")
-            .take(70)
-        val file = File(offlineDir(), "${id}_${safeName}${extension}")
-        audioConn.inputStream.use { input ->
-            file.outputStream().use { output -> input.copyTo(output) }
-        }
-        audioConn.disconnect()
-
-        getSharedPreferences("offline", MODE_PRIVATE)
-            .edit()
-            .putString("jam:$id", file.name)
-            .apply()
-
-        val saved = JSONObject().apply {
-            put("id", "jam:$id")
-            put("uri", Uri.fromFile(file).toString())
-            put("title", item.optString("name", track.optString("title")))
-            put("artist", item.optString("artist_name", track.optString("artist")))
-            put("thumb", item.optString("image", track.optString("thumb")))
-            put("bytes", file.length())
-            put("storage", "native")
-        }
-        return JSONObject().put("ok", true).put("track", saved)
-    }
-
     private fun offlineDir(): File =
         File(getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: filesDir, "SpotifX").apply {
             mkdirs()
@@ -257,7 +174,22 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Android API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != requestCodeAudio || resultCode != RESULT_OK || data == null) return
+        if (resultCode != RESULT_OK || data == null) return
+        if (requestCode == requestCodeLyrics) {
+            val uri = data.data ?: return
+            val name = queryName(uri) ?: "Lyrics"
+            val raw = runCatching {
+                contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                    it.readText().take(500_000)
+                }
+            }.getOrNull() ?: ""
+            web.evaluateJavascript(
+                "window.__lyricsFileLoaded && window.__lyricsFileLoaded(${JSONObject.quote(name)},${JSONObject.quote(raw)})",
+                null
+            )
+            return
+        }
+        if (requestCode != requestCodeAudio) return
 
         val uris = mutableListOf<Uri>()
         data.clipData?.let { clip ->
@@ -311,7 +243,6 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        io.shutdown()
         web.destroy()
         super.onDestroy()
     }
