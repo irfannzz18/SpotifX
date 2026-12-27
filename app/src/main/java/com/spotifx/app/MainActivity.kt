@@ -22,7 +22,6 @@ import java.io.File
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private val requestCodeAudio = 412
-    private val requestCodeLyrics = 413
     private lateinit var assetLoader: WebViewAssetLoader
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,34 +99,8 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun openTermux(): String {
-            return try {
-                val launch = packageManager.getLaunchIntentForPackage("com.termux")
-                    ?: return "Termux is not installed. Install Termux first, then try again."
-                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                startActivity(launch)
-                "Opening Termux…"
-            } catch (_: Exception) {
-                "Couldn't open Termux. Check that it is installed."
-            }
-        }
-
-        @JavascriptInterface
         fun search(query: String) {
             // Search is implemented by the shared HTML interface.
-        }
-
-        @JavascriptInterface
-        fun pickLyricsFile() {
-            runOnUiThread {
-                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "text/*"
-                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/plain", "application/octet-stream"))
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                startActivityForResult(intent, requestCodeLyrics)
-            }
         }
 
         @JavascriptInterface
@@ -175,20 +148,6 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data == null) return
-        if (requestCode == requestCodeLyrics) {
-            val uri = data.data ?: return
-            val name = queryName(uri) ?: "Lyrics"
-            val raw = runCatching {
-                contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
-                    it.readText().take(500_000)
-                }
-            }.getOrNull() ?: ""
-            web.evaluateJavascript(
-                "window.__lyricsFileLoaded && window.__lyricsFileLoaded(${JSONObject.quote(name)},${JSONObject.quote(raw)})",
-                null
-            )
-            return
-        }
         if (requestCode != requestCodeAudio) return
 
         val uris = mutableListOf<Uri>()
