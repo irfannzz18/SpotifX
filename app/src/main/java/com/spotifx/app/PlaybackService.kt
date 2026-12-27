@@ -1,5 +1,6 @@
 package com.spotifx.app
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Handler
@@ -50,6 +51,10 @@ class PlaybackService : MediaSessionService() {
         session = MediaSession.Builder(this, player).build()
         instance = this
         refreshSnapshot()
+        pendingQueue?.let { pending ->
+            pendingQueue = null
+            setQueue(pending.first, pending.second)
+        }
         handler.post(ticker)
     }
 
@@ -173,7 +178,19 @@ class PlaybackService : MediaSessionService() {
         var instance: PlaybackService? = null
             private set
 
-        fun start(activity: android.content.Context) {
+        @Volatile
+        private var pendingQueue: Pair<String, Int>? = null
+
+        fun submitQueue(context: Context, raw: String, index: Int) {
+            val service = instance
+            if (service != null) service.setQueue(raw, index)
+            else {
+                pendingQueue = raw to index
+                start(context)
+            }
+        }
+
+        fun start(activity: Context) {
             activity.startService(Intent(activity, PlaybackService::class.java))
         }
     }
