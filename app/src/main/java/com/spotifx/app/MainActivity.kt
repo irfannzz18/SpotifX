@@ -103,6 +103,19 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun openTermux(): String {
+            return try {
+                val launch = packageManager.getLaunchIntentForPackage("com.termux")
+                    ?: return "Termux is not installed. Install Termux first, then try again."
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(launch)
+                "Opening Termux…"
+            } catch (_: Exception) {
+                "Couldn't open Termux. Check that it is installed."
+            }
+        }
+
+        @JavascriptInterface
         fun search(query: String) {
             // Search is implemented by the shared HTML interface.
         }
