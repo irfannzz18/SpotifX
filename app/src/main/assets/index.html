@@ -598,7 +598,6 @@ async function restoreOfflineBlobUrls() {
     const videoIsActive = () => !!(browserBridge && window.__spotifxYoutubeActive && window.__spotifxYoutubeActive());
     window.AndroidBridge = {
       __native: true,
-      downloadTrack: raw => NativeBridge.downloadTrack(raw),
       status: () => videoIsActive() ? browserBridge.status() : NativeBridge.status(),
       setQueue: (raw, index) => isVideoQueue(raw) && browserBridge ? browserBridge.setQueue(raw, index) : NativeBridge.setQueue(raw, index),
       control: (action, value) => videoIsActive() && browserBridge ? browserBridge.control(action, String(value ?? "")) : NativeBridge.control(action, String(value ?? "")),
@@ -753,6 +752,7 @@ function openLyricsPicker() {
   else $("lyricsInput").click();
 }
 let lyricsState = {trackKey:"",name:"",lines:[]};
+let lastLyricActive=-2;
 function lyricTrackKey(track) { return [track.id || "",track.title || "",track.artist || ""].join("|"); }
 function acceptLyricsFile(name, raw) {
   const track = st.track || {};
@@ -794,10 +794,11 @@ function renderLyrics() {
   $("lyricsContent").innerHTML=lyricsState.lines.map((line,i)=>
     '<div class="lyric-line'+(i===active?' active':'')+'">'+esc(line.text)+'</div>'
   ).join("")||"No readable lyric lines found.";
-  if(active>=0) {
+  if(active>=0 && lastLyricActive !== active) {
     const current=$("lyricsContent").children[active];
     if(current) current.scrollIntoView({block:"center",behavior:"smooth"});
   }
+  lastLyricActive=active;
 }
 $("fileInput").addEventListener("change", async e => {
   const files = [...e.target.files];
@@ -896,11 +897,6 @@ async function saveOfflineFromItem(item) {
     offlineTracks.unshift({ ...clean(item), storage: "native", bytes: Number(item.bytes) || 0 });
     saveAll(); renderOfflinePage(); renderAll();
     settingMessage("Saved for offline listening.");
-    return;
-  }
-  if (item.id && window.AndroidBridge && typeof AndroidBridge.downloadTrack === "function") {
-    settingMessage("Downloading audio to this device… keep the app open until it finishes.");
-    AndroidBridge.downloadTrack(JSON.stringify(item));
     return;
   }
   settingMessage("Offline downloads from streaming results are currently supported in the Android app. On this device, import an audio file to save it offline.");
