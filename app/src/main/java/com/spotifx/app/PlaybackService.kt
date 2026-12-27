@@ -42,6 +42,7 @@ class PlaybackService : MediaSessionService() {
                 true
             )
             setHandleAudioBecomingNoisy(true)
+            setWakeMode(C.WAKE_MODE_LOCAL)
             addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) {
                     refreshSnapshot()
