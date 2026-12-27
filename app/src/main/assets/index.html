@@ -175,22 +175,13 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
         </div>
       </div>
 
-      <div class="card lyrics-panel" id="lyricsPanel">
-        <h2>Lyrics</h2>
-        <div class="muted" id="lyricsTrack">Select a song to load its lyrics.</div>
-        <div class="lyrics-tools">
-          <button class="small primary" data-act="picklyrics">Load lyrics (.lrc / .txt)</button>
-          <span class="muted" id="lyricsMode">No lyrics loaded</span>
-        </div>
-        <div class="lyrics-content" id="lyricsContent">Choose a song, then load a lyrics file you have permission to use.</div>
-      </div>
       <div class="card">
         <h2>Search</h2>
         <div class="search">
           <input id="q" placeholder="Search songs or artists…" autocomplete="off">
           <button id="goBtn">Go</button>
         </div>
-        <div class="muted" style="margin:8px 4px 0">For background audio, import an audio file you own. YouTube playback stays in its embedded player.</div>
+        <div class="muted" style="margin:8px 4px 0">Import audio files you have permission to use for background playback.</div>
       </div>
 
       <div class="card" id="resultsPanel" hidden>
@@ -275,7 +266,7 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
   </section>
 </div>
 
-<input type="file" id="backupInput" accept="application/json,.json" hidden><input type="file" id="fileInput" accept="audio/*,.txt,text/plain,.spotifx,application/json" multiple hidden><input type="file" id="lyricsInput" accept=".lrc,.txt,text/plain" hidden>
+<input type="file" id="backupInput" accept="application/json,.json" hidden><input type="file" id="fileInput" accept="audio/*,.txt,text/plain,.spotifx,application/json" multiple hidden>
 
 <script>
 (() => {
@@ -290,65 +281,12 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
   const disc = document.getElementById("disc");
   disc.after(box);
 
-  // Song | Lyrics switch in place of the wave capsule
+  // Keep YouTube's embedded player detached from the Songs interface.
   let page = "song";
   window.__spotifxPageMode = "song";
-  const css = document.createElement("style");
-  css.textContent = `
-  .seg{justify-self:center;display:flex;width:100%;max-width:230px;padding:3px;border-radius:999px;background:var(--item);border:1px solid var(--border)}
-  .seg button{flex:1;padding:7px 0;border-radius:999px;background:none;border:1px solid transparent;box-shadow:none;color:var(--muted);font-size:13px;font-weight:700}
-  .seg button.on{background:var(--active);color:var(--text);border-color:var(--border)}
-  #ytPlayer{width:100%;height:100%;border:0}
-  .lyrics-page .now,.lyrics-page > .card:not(#lyricsPanel){display:none!important}
-  .lyrics-page #lyricsPanel{display:flex!important}
-  .lyrics-panel{display:none;flex-direction:column;gap:12px}
-  .lyrics-content{white-space:pre-wrap;line-height:1.9;text-align:center;font-size:15px;max-height:58vh;overflow:auto;color:var(--muted)}
-  .lyrics-content .lyric-line{padding:5px 4px;transition:color .15s}
-  .lyrics-content .lyric-line.active{color:var(--text);font-weight:800;font-size:17px}
-  .lyrics-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-`;
-  document.head.append(css);
-  box.className = "yt-box";
-  const seg = document.createElement("div");
-  seg.className = "seg";
-  seg.innerHTML = '<button data-page-mode="song" class="on">♫ Song</button><button data-page-mode="lyrics">♪ Lyrics</button>';
-  document.getElementById("songWave").replaceWith(seg);
-  // these invisible buttons would sit on top of the switch
-  document.querySelectorAll(".top .home-offline-hit, .top .file-hit").forEach(b => b.remove());
-
-  const home = document.getElementById("view-home");
-  const q = document.getElementById("q");
-  const saved = {song: {q: "", list: []}, lyrics: {q: "", list: []}};
-  function setPage(name, keepList) {
-    if (name === page) return;
-    window.__spotifxPageMode = name;
-    saved[page] = {q: q.value, list: lastResults};
-    saved[name] = saved[page];
-    page = name;
-    seg.querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.pageMode === name));
-    home.classList.toggle("lyrics-page", name === "lyrics");
-    // Keep the embedded YouTube player in the Song view; Lyrics is a separate text view
-    show(mode === "yt" && name === "song");
-    q.value = saved[name].q;
-    q.placeholder = "Search songs or artists…";
-    lastResults = saved[name].list;
-    renderSearch();
-  }
-  seg.addEventListener("click", e => {
-    const b = e.target.closest("[data-page-mode]");
-    if (b) setPage(b.dataset.pageMode);
-  });
-  // The embedded YouTube player is only shown in the Song view.
-  // leaving Home hides the player, so pause YouTube
-  new MutationObserver(() => {
-    const on = home.classList.contains("active");
-    seg.style.visibility = on ? "" : "hidden";
-    /* keep playing in background when switching tabs */
-  }).observe(home, {attributes: true, attributeFilter: ["class"]});
-
-  function show(video) {
-    box.style.display = video ? "block" : "none";
-  }
+  box.style.display = "none";
+  box.setAttribute("aria-hidden", "true");
+  function show(video) { box.style.display = "none"; }
   function fail(text) { state = "error"; error = text; }
   function hd(id) {
     return new Promise(res => {
@@ -459,10 +397,6 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
   window.__appHidden = () => { /* keep audio playing in background */ };
 
   window.AndroidBridge = {
-    openTermux() {
-      if (window.NativeBridge && typeof NativeBridge.openTermux === "function") return NativeBridge.openTermux();
-      return "Termux can only be opened in the Android app. Install Termux first if it is not already installed.";
-    },
     status() {
       let position = 0, duration = 0;
       if (mode === "yt" && ytReady) { position = yt.getCurrentTime() || 0; duration = yt.getDuration() || 0; }
@@ -748,69 +682,6 @@ function openFilePicker() {
   if (window.AndroidBridge) AndroidBridge.pickFile();
   else $("fileInput").click();
 }
-function openLyricsPicker() {
-  if (window.NativeBridge && typeof NativeBridge.pickLyricsFile === "function") NativeBridge.pickLyricsFile();
-  else $("lyricsInput").click();
-}
-let lyricsState = {trackKey:"",name:"",lines:[]};
-let lastLyricActive=-2;
-function lyricTrackKey(track) { return [track.id || "",track.title || "",track.artist || ""].join("|"); }
-function acceptLyricsFile(name, raw) {
-  const track = st.track || {};
-  if (!track.title) { $("lyricsContent").textContent = "Start a song before loading its lyrics."; return; }
-  const content = String(raw || "").replace(/^\uFEFF/,"").trim();
-  if (!content) { $("lyricsContent").textContent = "The selected lyrics file is empty."; return; }
-  const parsed = [];
-  for (const line of content.split(/\r?\n/)) {
-    const stamps = [...line.matchAll(/\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g)];
-    const text = line.replace(/\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]/g,"").trim();
-    if (stamps.length) for (const stamp of stamps) {
-      const fraction = Number(("0." + (stamp[3] || "0").padEnd(2,"0")).slice(0,4));
-      parsed.push({time:Number(stamp[1])*60+Number(stamp[2])+fraction,text});
-    }
-    else if (text) parsed.push({time:null,text});
-  }
-  parsed.sort((a,b) => a.time == null || b.time == null ? 0 : a.time-b.time);
-  lyricsState = {trackKey:lyricTrackKey(track),name,lines:parsed};
-  renderLyrics();
-}
-window.__lyricsFileLoaded = (name,raw) => acceptLyricsFile(name,raw);
-$("lyricsInput").addEventListener("change",async e => {
-  const file=e.target.files&&e.target.files[0];
-  if(file) acceptLyricsFile(file.name,await file.text());
-  e.target.value="";
-});
-function renderLyrics() {
-  const track=st.track||{}, key=lyricTrackKey(track);
-  $("lyricsTrack").textContent=track.title?(track.title+(track.artist?" · "+track.artist:"")):"No song selected";
-  if(lyricsState.trackKey!==key) {
-    $("lyricsMode").textContent="No lyrics loaded";
-    $("lyricsContent").textContent="Choose a song, then load a lyrics file you have permission to use.";
-    return;
-  }
-  $("lyricsMode").textContent=lyricsState.name+(lyricsState.lines.some(x=>x.time!=null)?" · synced":" · text");
-  const position=Number(st.position||0);
-  let active=-1;
-  lyricsState.lines.forEach((line,i)=>{if(line.time!=null&&line.time<=position)active=i;});
-  $("lyricsContent").innerHTML=lyricsState.lines.map((line,i)=>
-    '<div class="lyric-line'+(i===active?' active':'')+'">'+esc(line.text)+'</div>'
-  ).join("")||"No readable lyric lines found.";
-  if(active>=0 && lastLyricActive !== active) {
-    const current=$("lyricsContent").children[active];
-    if(current) current.scrollIntoView({block:"center",behavior:"smooth"});
-  }
-  lastLyricActive=active;
-}
-$("fileInput").addEventListener("change", async e => {
-  const files = [...e.target.files];
-  for (const file of files) {
-    if (/\.spotifx$/i.test(file.name)) { try { window.__importAlbum && window.__importAlbum(await file.text()); } catch (_) {} }
-  }
-  const audio = files.filter(f => !/\.(txt|spotifx)$/i.test(f.name));
-  if (audio.length) await importBrowserAudio(audio);
-  e.target.value = "";
-});
-
 /* progress: drag the knob or tap the line to move the song */
 function pctFromClientX(clientX) {
   const r = $("bar").getBoundingClientRect();
@@ -1017,13 +888,6 @@ const PAGES = {
       <div><strong>Genre Filter</strong><small>${LS.get("snuffy.contentMode","songs")==="all"?"All Genre (songs &amp; films)":"Only Songs (no shorts or films)"}</small></div>
       <button class="small ${LS.get("snuffy.contentMode","songs")==="songs"?"on":""}" data-act="toggleGenreMode">${LS.get("snuffy.contentMode","songs")==="all"?"All Genre":"Only Songs"}</button>
     </div>
-    <h3>External tools</h3>
-    <p class="muted">Open Termux to manage command-line audio tools on this device. SpotifX does not install packages or run terminal commands automatically.</p>
-    <div class="row" style="justify-content:flex-start">
-      <button class="small primary" data-act="openTermux">▣ Open Termux</button>
-    </div>
-    <div class="note" id="termuxNote"></div>
-    <p class="muted">In Termux, install available packages with: <code>pkg update && pkg install yt-dlp mpv ffmpeg</code></p>
     <h3>TuneMyMusic</h3>
     <p class="muted">Optional API key. Leave blank if you don't have one yet.</p>
     <div class="field"><div class="well"><input id="tmmKeyInput" value="${esc(LS.get("snuffy.tmmKey",""))}" placeholder="TUNEMYMUSIC_API_KEY" autocomplete="off"></div></div>
@@ -1240,7 +1104,6 @@ document.addEventListener("click", e => {
   switch (act) {
     case "ctrl":        control(b.dataset.c); break;
     case "pickfile":    openFilePicker(); break;
-    case "picklyrics":  openLyricsPicker(); break;
     case "likenow":     toggleLike(currentItem()); break;
     case "addnow":      { const ci = currentItem(); if (ci) openSheet(ci); break; }
     case "play":        playList(items, i); openPlayer(); break;
@@ -1270,14 +1133,6 @@ document.addEventListener("click", e => {
       const el = $("tmmKeyInput");
       LS.set("snuffy.tmmKey", el ? el.value.trim() : "");
       settingMessage("API key saved.");
-      break;
-    }
-    case "openTermux": {
-      const note = $("termuxNote");
-      const result = window.AndroidBridge && typeof AndroidBridge.openTermux === "function"
-        ? AndroidBridge.openTermux()
-        : "Termux can only be opened in the Android app.";
-      if (note) note.textContent = result;
       break;
     }
     case "importTuneMyMusic": {
