@@ -289,7 +289,7 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
   const disc = document.getElementById("disc");
   disc.after(box);
 
-  // Song | Video switch in place of the wave capsule
+  // Song | Lyrics switch in place of the wave capsule
   let page = "song";
   window.__spotifxPageMode = "song";
   const css = document.createElement("style");
@@ -326,7 +326,7 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
     page = name;
     seg.querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.pageMode === name));
     home.classList.toggle("lyrics-page", name === "lyrics");
-    // Show video box only on Video tab; keep disc & background audio alive on Song tab
+    // Keep the embedded YouTube player in the Song view; Lyrics is a separate text view
     show(mode === "yt" && name === "song");
     q.value = saved[name].q;
     q.placeholder = "Search songs or artists…";
@@ -337,7 +337,7 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
     const b = e.target.closest("[data-page-mode]");
     if (b) setPage(b.dataset.pageMode);
   });
-  // The same embedded YouTube player remains visible in either Song or Video mode.
+  // The embedded YouTube player is only shown in the Song view.
   // leaving Home hides the player, so pause YouTube
   new MutationObserver(() => {
     const on = home.classList.contains("active");
