@@ -16,7 +16,7 @@ a{color:var(--text)}
 [hidden]{display:none!important}
 
 .app{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column}
-.screen{flex:1;overflow-y:auto;padding:34px 12px calc(96px + env(safe-area-inset-bottom))}
+.screen{flex:1;overflow-y:auto;padding:58px 12px calc(96px + env(safe-area-inset-bottom))}
 
 .top{position:relative;position:relative;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:0 2px 12px}
 .brand{display:flex;align-items:center;justify-content:center;height:34px;overflow:hidden}
@@ -109,7 +109,7 @@ button.primary{font-weight:700}
 .scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);z-index:20}
 .home-offline-hit{position:absolute;left:68px;top:0;width:42px;height:44px;padding:0;border:0;background:transparent;opacity:0;z-index:2;cursor:pointer}
 .drawer{position:absolute;top:0;bottom:0;left:0;width:80%;max-width:300px;z-index:21;background:var(--sheet);
-  border-right:1px solid var(--border);padding:40px 14px 20px;transform:translateX(-105%);transition:transform .25s ease;
+  border-right:1px solid var(--border);padding:64px 14px 20px;transform:translateX(-105%);transition:transform .25s ease;
   overflow-y:auto;display:flex;flex-direction:column;gap:10px}
 .drawer.open{transform:none}
 .profile-btn{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:20px;text-align:left}
@@ -120,7 +120,7 @@ button.primary{font-weight:700}
 
 /* full pages */
 .fullpage{position:absolute;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column}
-.fullpage .phead{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:34px 14px 12px}
+.fullpage .phead{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:58px 14px 12px}
 .fullpage .phead .pt{text-align:center;font-weight:800;font-size:17px}
 .fullpage .pbody{flex:1;overflow-y:auto;padding:4px 18px 36px;display:flex;flex-direction:column;gap:14px}
 .fullpage h3{font-size:15px;font-weight:700;margin-top:6px}
@@ -645,7 +645,8 @@ async function restoreOfflineBlobUrls() {
         } catch (_) { done([]); alert("Video search failed. Check your connection."); }
       }
     };
-    return;
+    // Continue into the shared /api fetch adapter; otherwise Android search
+    // calls a nonexistent relative endpoint and never reaches either provider.
   }
   window.fetch = function (url, opts) {
     const u = String(url);
