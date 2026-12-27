@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.graphics.Color
 import android.view.View
+import androidx.core.view.WindowCompat
 import android.os.Environment
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -29,6 +30,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = Color.BLACK
         window.decorView.systemUiVisibility = 0
