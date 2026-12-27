@@ -40,7 +40,7 @@ class MainActivity : Activity() {
         web.settings.mediaPlaybackRequiresUserGesture = false
         web.settings.allowFileAccess = false
         web.settings.allowContentAccess = true
-        web.addJavascriptInterface(WebAppBridge(), "NativeBridge")
+        web.addJavascriptInterface(WebAppBridge(), "AndroidBridge")
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(
