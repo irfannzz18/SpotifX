@@ -269,7 +269,6 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
 
 <script>
 (() => {
-  if (window.AndroidBridge) return;
   const realFetch = window.fetch.bind(window);
   let queue = [], index = 0, state = "stopped", paused = false, error = "";
   let shuffle = false, repeat = false, yt = null, ytReady = false, mode = null;
