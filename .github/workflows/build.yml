@@ -36,8 +36,31 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Validate the bundled SpotifX interface
+        shell: bash
+        run: |
+          test -s app/src/main/assets/index.html
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("app/src/main/assets/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script(?:\\s[^>]*)?>(.*?)</script>", html, re.I | re.S)
+          if not scripts:
+              raise SystemExit("No inline JavaScript found in the Android interface")
+          for index, script in enumerate(scripts):
+              Path(f"/tmp/spotifx-{index}.js").write_text(script, encoding="utf-8")
+          print(f"Validated extraction of {len(scripts)} inline script blocks")
+          PY
+          for script in /tmp/spotifx-*.js; do node --check "$script"; done
+
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace clean assembleDebug
+
+      - name: Verify APK package
+        run: |
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          unzip -t app/build/outputs/apk/debug/app-debug.apk
+          apkanalyzer manifest application-id app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
