@@ -457,6 +457,10 @@ select.sel.compact{width:auto;max-width:145px;padding:9px;font-size:12px}
   window.__appHidden = () => { /* keep audio playing in background */ };
 
   window.AndroidBridge = {
+    openTermux() {
+      if (window.NativeBridge && typeof NativeBridge.openTermux === "function") return NativeBridge.openTermux();
+      return "Termux can only be opened in the Android app. Install Termux first if it is not already installed.";
+    },
     downloadTrack(json) { if (window.NativeBridge && typeof NativeBridge.downloadTrack === "function") NativeBridge.downloadTrack(json); else download(JSON.parse(json)); },
     status() {
       let position = 0, duration = 0;
